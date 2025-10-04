@@ -1,0 +1,95 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // --- Helper Functions ---
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isUser(uid) {
+      return isSignedIn() && request.auth.uid == uid;
+    }
+
+    function userDoc(uid) {
+      return get(/databases/$(database)/documents/users/$(uid));
+    }
+
+    function userData(uid) {
+      return userDoc(uid).data;
+    }
+
+    function isSuperAdmin() {
+      return isSignedIn() && userData(request.auth.uid).role == 'superadmin';
+    }
+    
+    function getCompanyId(uid) {
+      return userData(uid).uid_company;
+    }
+
+    function isSameCompany(user1_uid, user2_uid) {
+      return getCompanyId(user1_uid) == getCompanyId(user2_uid);
+    }
+
+    function getRoleDoc(uid) {
+        let roleId = userData(uid).role_uid;
+        return get(/databases/$(database)/documents/roles/$(roleId));
+    }
+
+    // CORRECTED function to read from 'permisos'
+    function getPermisos(uid) {
+      let roleData = getRoleDoc(uid).data;
+      return roleData.permisos != null ? roleData.permisos : {};
+    }
+    
+    function can(uid, module, action) {
+      let p = getPermisos(uid);
+      return p[module] != null && p[module][action] == true;
+    }
+
+    // --- Security Rules ---
+
+    match /users/{userId} {
+      allow read: if isSignedIn() && (isUser(userId) || isSuperAdmin() || isSameCompany(request.auth.uid, userId));
+      allow create: if isUser(userId);
+      // Allow user to update their own non-critical data, or superadmin to update anything
+      allow update: if (isSignedIn() && isUser(userId) && request.resource.data.role == resource.data.role) || isSuperAdmin();
+      allow delete: if isSuperAdmin();
+    }
+
+    match /companies/{companyId} {
+        allow read: if isSignedIn() && (isSuperAdmin() || getCompanyId(request.auth.uid) == companyId);
+        allow create, update: if isSuperAdmin();
+        allow delete: if isSuperAdmin();
+    }
+
+    match /roles/{roleId} {
+        // A user can read a role if they are superadmin or if the role belongs to their own company
+        allow read: if isSignedIn() && (isSuperAdmin() || roleId.startsWith(getCompanyId(request.auth.uid)));
+        // A user can write (create/update) a role if they are superadmin or have specific permissions
+        allow write: if isSignedIn() && (isSuperAdmin() || can(request.auth.uid, 'roles', 'crear') || can(request.auth.uid, 'roles', 'editar'));
+        allow delete: if isSignedIn() && (isSuperAdmin() || can(request.auth.uid, 'roles', 'eliminar'));
+    }
+
+    match /pacientes/{pacienteId} {
+        allow read:   if isSignedIn() && (isSuperAdmin() || can(request.auth.uid, 'pacientes', 'leer'));
+        allow create: if isSignedIn() && (isSuperAdmin() || can(request.auth.uid, 'pacientes', 'crear'));
+        allow update: if isSignedIn() && (isSuperAdmin() || can(request.auth.uid, 'pacientes', 'editar'));
+        allow delete: if isSignedIn() && (isSuperAdmin() || can(request.auth.uid, 'pacientes', 'eliminar'));
+    }
+    
+    match /reportes/{reporteId} {
+        allow read:   if isSignedIn() && (isSuperAdmin() || can(request.auth.uid, 'reportes', 'leer'));
+        allow create: if isSignedIn() && (isSuperAdmin() || can(request.auth.uid, 'reportes', 'crear'));
+        allow update: if isSignedIn() && (isSuperAdmin() || can(request.auth.uid, 'reportes', 'editar'));
+        allow delete: if isSignedIn() && (isSuperAdmin() || can(request.auth.uid, 'reportes', 'eliminar'));
+    }
+
+    // Fallback rule: Deny all other access
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

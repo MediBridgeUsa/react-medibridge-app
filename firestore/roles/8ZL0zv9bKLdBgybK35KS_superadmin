@@ -1,0 +1,39 @@
+{
+  "nombre_rol": "superadmin",
+  "uid_company": "8ZL0zv9bKLdBgybK35KS",
+  "descripcion": "Administrador MediBridge",
+  "user_creator": "inP7jZ1oY8O1sacwFY6RX02OGtj2",
+  "createdAt": "2024-05-21T12:00:00.000Z",
+  "permisos": {
+    "pacientes": {
+      "crear": true,
+      "editar": true,
+      "ver": true,
+      "eliminar": true
+    },
+    "roles": {
+      "crear": true,
+      "ver": true,
+      "eliminar": true,
+      "editar": true
+    },
+    "usuarios": {
+      "ver": true,
+      "editar": true,
+      "eliminar": true,
+      "crear": true
+    },
+    "companies": {
+      "ver": true,
+      "editar": true,
+      "crear": true,
+      "eliminar": true
+    },
+    "perfil": {
+      "crear": true,
+      "editar": true,
+      "eliminar": true,
+      "leer": true
+    }
+  }
+}
